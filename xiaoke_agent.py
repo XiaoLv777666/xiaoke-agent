@@ -1459,10 +1459,11 @@ class StudyAgent:
 class TracePrinter:
     """把智能体的事件流打印成「思考 / 行动 / 观察 / 回答」四段式追踪。"""
 
-    def __init__(self, colors: Colors, show_thought: bool = True, stream: Any = None) -> None:
+    def __init__(self, colors: Colors, show_thought: bool = True, stream: Any = None, echo_question: bool = True) -> None:
         self.c = colors
         self.show_thought = show_thought
         self.stream = stream or sys.stdout
+        self.echo_question = echo_question
         self._first_answer = True
 
     def _block(self, label: str, text: str, colored_label: str, colorize: Optional[Callable[[str], str]] = None) -> None:
@@ -1480,7 +1481,9 @@ class TracePrinter:
             if not self._first_answer:
                 self.stream.write("\n")
             self._first_answer = False
-            self.stream.write(f"{c.bold('你   >')} {payload.get('text', '')}\n")
+            # 交互模式下问题已由 input() 的终端回显显示，不再重复打印
+            if self.echo_question:
+                self.stream.write(f"{c.bold('你   >')} {payload.get('text', '')}\n")
         elif kind == "thought":
             if self.show_thought:
                 self._block("思考", payload.get("text", ""), c.cyan("思考"), c.dim)
@@ -1684,7 +1687,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     data_dir = Path(args.data_dir) if args.data_dir else DEFAULT_DATA_DIR
     toolbox, brain, mode_label = make_runtime(args, data_dir)
     memory = Memory(data_dir / "memory.json", max_turns=12)
-    printer = TracePrinter(colors, show_thought=not args.quiet_thought)
+    printer = TracePrinter(colors, show_thought=not args.quiet_thought, echo_question=False)
     agent = StudyAgent(brain, toolbox, memory, max_steps=max(1, args.max_steps), on_event=printer)
     if args.ask:
         agent.ask(args.ask)
